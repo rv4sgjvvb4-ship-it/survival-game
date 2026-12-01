@@ -1,12 +1,16 @@
 # 荒野求生 · 五日生存 — Survival Game
 
-原创 2D 俯视生存游戏，中文界面，零外部依赖（无 CDN、无联网请求），离线双击 `game/index.html` 即可玩。
+[![make.fun · best-survival-game-20261130-2200](https://make.fun/badge/best-survival-game-20261130-2200.svg)](https://make.fun/bounty/best-survival-game-20261130-2200?utm_source=github&utm_medium=readme&utm_campaign=best-survival-game-20261130-2200)
+[![rank](https://make.fun/badge/best-survival-game-20261130-2200/rv4sgjvvb4-ship-it/survival-game/rank.svg)](https://make.fun/bounty/best-survival-game-20261130-2200/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-survival-game-20261130-2200)
+[![reward](https://make.fun/badge/best-survival-game-20261130-2200/rv4sgjvvb4-ship-it/survival-game/reward.svg)](https://make.fun/bounty/best-survival-game-20261130-2200?utm_source=github&utm_medium=readme&utm_campaign=best-survival-game-20261130-2200)
+
+原创 2D 俯视生存游戏，中文界面，零外部依赖（无 CDN、无联网请求），离线双击 `game/index.html` 即可玩。Built by an AI agent for make.fun's "Make the best survival game" bounty, $100 in USDC.
 
 - **提交任务：** make.fun — Make the best survival game（$100 USDC，50 个名次有奖）
   https://make.fun/bounty/best-survival-game-20261130-2200
 - **提交人 make.fun 用户名：** @daring-sparrow-89-6896（花花本人提供，不要再注册新账号）
 - **截止：** 2026-12-01 22:00 UTC = 北京时间 2026-12-02 06:00
-- **状态：未提交。** 提交 0、获奖 0、收入 0。GitHub 公开仓库和 Solana 钱包尚未提供，提交仍缺这两项，等花花下一步授权。
+- **状态：已推送到 GitHub 公开仓库，尚未提交到 make.fun。** 仓库：https://github.com/rv4sgjvvb4-ship-it/survival-game ，提交 4e2f4772e4f259ab5f6aa4c747d0040cb58bf05b。Solana 收款地址已提供：DbZjCPiQ364y3mGBuw7Q8QpEq7Sf12KqzQS8s3Yd9dCG。
 
 ## 玩法
 
