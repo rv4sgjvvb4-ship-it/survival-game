@@ -22,9 +22,11 @@
 
 | 文件 | 说明 |
 |---|---|
-| `main.ts` | 游戏源码（TypeScript） |
-| `game/index.html` + `game/game.js` | 可玩的游戏（`game.js` 是 `main.ts` 的编译后构建） |
-| `screenshots/` | 5 张真实测试截图（白天 / 夜晚 / 建造 / 战斗 / 吃东西） |
+| `main.ts` | 提交程序（Node 22）：把 game/ 和 screenshots/ 复制到 /output 并生成 dossier.json（按 make.fun kit 模板） |
+| `vendor/makefun-game.ts` | make.fun kit 自带的库，原样复制，未改动 |
+| `game/src/survival-game.ts` | 游戏逻辑的 TypeScript 源码（game.js 由它编译而来） |
+| `game/index.html` + `game/game.js` | 可玩的游戏（`game.js` 是编译后构建） |
+| `screenshots/` | 4 张真实测试截图（白天 / 夜晚 / 建造 / 战斗；第 1 张是封面） |
 | `提交说明.md` | 提交包说明、提交还缺的授权清单 |
 | `测试报告.md` | 真机测试方法和结果 |
 | `AI会话记录.md` | AI 编写本游戏的会话记录 |

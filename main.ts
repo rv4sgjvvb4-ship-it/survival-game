@@ -1,115 +1,177 @@
-// main.ts — 荒野求生 · 五日生存 (Survival Game)
-// 提交任务：make.fun — Make the best survival game
-//   https://make.fun/bounty/best-survival-game-20261130-2200
-// 提交人 make.fun 用户名：@daring-sparrow-89-6896（花花本人提供）
-// 原创生存游戏源码（TypeScript）。可玩构建在 game/ 目录：
-//   game/index.html + game/game.js（本文件的编译后纯 JS 构建，双击 game/index.html 即可离线游玩）
-// 构建方式：把本文件用 tsc 编译为 game.js，或直接使用已提供的 game.js（逻辑与本文件一致）。
-// 玩法：WASD 移动，E 采集，Q 吃东西，空格攻击，B 篝火，N 木墙，M 工作台，P 暂停。
-// 目标：活过 5 天（到第 6 天早上胜利）；生命归零失败。
+// 荒野求生 · 五日生存 — Make the best survival game (make.fun, Node 22, standard library only):
+// the game is this directory's game/ folder, plain static files a desktop browser loads offline
+// (game/index.html + game.js, no library and no network request), and the program hands it in.
+// It copies game/ and screenshots/ from beside this file to /output and writes /output/dossier.json,
+// the summary the judge reads, with the vendored make.fun library.
+// The game: an original 2D top-down survival game in Chinese — gather wood/stone/berries by day,
+// hunger drains, wolves hunt at night, build campfire/wall/workbench, survive 5 days to win.
+// Put 3 or 4 PNG or JPEG screenshots in screenshots/ (the first by name is the cover) and run it.
+//
+//
+// Serve it locally with `node serve.ts`, then open http://localhost:8080.
+// Outside the grader's container, MAKEFUN_OUTPUT_DIR stands in for /output:
+//   mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
 
-type Kind = 'tree' | 'rock' | 'berry';
-type Scene = 'day' | 'night' | 'build' | 'hunt' | '';
+import { cpSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { closeSync, lstatSync, openSync, readdirSync, readSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { buildDossier } from './vendor/makefun-game.ts';
+import { DOSSIER_MAX_BYTES, DOSSIER_MAX_IMAGES, DossierError, GAME_PATH_MAX_BYTES, INDEX_HTML_MAX_BYTES, type DossierCaps } from './vendor/makefun-game.ts';
 
-interface Vec { x: number; y: number }
-interface Resource extends Vec { kind: Kind; amount: number; max: number }
-interface Wolf extends Vec { r: number; hp: number; speed: number }
-interface Building extends Vec { r?: number }
+const here = fileURLToPath(new URL('.', import.meta.url));
+const out = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
 
-export interface GameState {
-  running: boolean; over: boolean; won: boolean; paused: boolean;
-  day: number; time: number;
-  hp: number; hunger: number;
-  wood: number; stone: number; food: number;
-  player: Vec & { r: number; speed: number; face: number };
-  resources: Resource[]; wolves: Wolf[]; fires: Building[]; walls: Building[]; benches: Building[];
-  axe: boolean; kills: number; gathered: number;
+mkdirSync(out, { recursive: true });
+cpSync(join(here, 'game'), join(out, 'game'), { recursive: true });
+mkdirSync(join(out, 'screenshots'), { recursive: true });
+if (existsSync(join(here, 'screenshots'))) cpSync(join(here, 'screenshots'), join(out, 'screenshots'), { recursive: true });
+
+// The scorer's own caps (reference/gate.json): only text_max_bytes shapes the bytes; the others refuse an entry the
+// scorer would refuse (more than 4 screenshots or one over 256 KiB; more than 993 files in game/ or 48 MiB of game
+// files, in all, or a path under game/ over 1000 bytes: game/ counts beside /output's own 1000-entry cap, its
+// screenshots/ and dossier.json).
+const caps: DossierCaps = {
+  text_max_bytes: 163840,
+  screenshots: { max: 4, max_bytes: 262144 },
+  game_max_files: 993,
+  game_max_bytes: 50331648,
+  game_path_max_bytes: 1000,
+};
+try {
+  writeFileSync(
+    join(out, 'dossier.json'),
+    buildDossier(out, caps),
+  );
+} catch (err) {
+  if (!(err instanceof DossierError)) throw err;
+  // buildDossier stops at its first refusal; print every one, each path with the cap it is over, and exit 1. The
+  // grader keeps a run's output from you, so a local run (above) is where you read this before you submit.
+  console.error(refusalReport(out, 'game', caps, err));
+  process.exitCode = 1;
 }
 
-export const DAY_LEN = 75; // 一天 75 秒：白天 50 秒，夜晚 25 秒
-export const WIN_DAY = 6;  // 到第 6 天早上即胜利（活过 5 天）
+// ---- dossier refusals: this block is the same in every make.fun game and app kit's main.ts ----
 
-export function isNight(s: GameState): boolean { return s.time >= 50; }
-
-function rand(a: number, b: number): number { return a + Math.random() * (b - a); }
-
-function makeResource(kind: Kind): Resource {
-  return { kind, x: rand(50, 910), y: rand(70, 560), amount: kind === 'berry' ? 2 : 3, max: kind === 'berry' ? 2 : 3 };
-}
-
-export function newState(scene: Scene = ''): GameState {
-  const s: GameState = {
-    running: false, over: false, won: false, paused: false,
-    day: 1, time: 0, hp: 100, hunger: 100, wood: 0, stone: 0, food: 2,
-    player: { x: 480, y: 300, r: 16, speed: 3.2, face: 1 },
-    resources: [], wolves: [], fires: [], walls: [], benches: [],
-    axe: false, kills: 0, gathered: 0,
+/**
+ * Every refusal buildDossier would make of `dir` under `caps`, one line each, where buildDossier itself stops at the
+ * first: a cap (`dossier cap:`) with the path over it and what was measured, a count or bytes, or another rule a file
+ * breaks (`dossier:`). `root` is the directory the kit hands in, game or app. It reads only directory listings and
+ * each screenshot's first 8 bytes.
+ */
+function dossierRefusals(dir: string, root: 'game' | 'app', caps: DossierCaps): string[] {
+  const found: string[] = [];
+  const n = (v: number): string => v.toLocaleString('en-US');
+  const cap = (k: 'max_files' | 'max_bytes' | 'path_max_bytes'): number | undefined => (caps as unknown as Record<string, number | undefined>)[`${root}_${k}`];
+  const isDirectory = (path: string): boolean => {
+    try {
+      return lstatSync(path).isDirectory();
+    } catch {
+      return false;
+    }
   };
-  (['tree','tree','tree','tree','tree','tree','rock','rock','rock','rock','berry','berry','berry','berry','berry'] as Kind[])
-    .forEach(k => s.resources.push(makeResource(k)));
-  if (scene === 'night') { s.time = 55; s.wood = 8; s.stone = 5; s.food = 3; spawnWolf(s); spawnWolf(s); }
-  if (scene === 'build') { s.wood = 12; s.stone = 8; s.food = 5; s.fires.push({ x: 390, y: 360, r: 26 }); s.walls.push({ x: 560, y: 260 }); s.benches.push({ x: 520, y: 380 }); s.axe = true; }
-  if (scene === 'hunt') { s.time = 58; s.wood = 6; s.food = 4; const w = spawnWolf(s); w.x = s.player.x + 90; w.y = s.player.y + 30; }
-  return s;
+  const listing = (path: string, shown: string) => {
+    try {
+      return readdirSync(path, { withFileTypes: true });
+    } catch {
+      found.push(`dossier: ${shown} cannot be read`);
+      return [];
+    }
+  };
+
+  // The tree, walked as buildDossier walks it: every file, directory and link is an entry, and the files' sizes are summed.
+  const treeDir = join(dir, root);
+  const maxEntries = cap('max_files') ?? Infinity;
+  const maxTreeBytes = cap('max_bytes') ?? Infinity;
+  const maxPathBytes = cap('path_max_bytes') ?? GAME_PATH_MAX_BYTES;
+  if (!isDirectory(treeDir)) found.push(`dossier: ${root}/ is missing or not a directory (it is a directory of static files, its index.html at its root)`);
+  else {
+    const files: { path: string; bytes: number }[] = [];
+    const directories: string[] = [];
+    const longPaths: string[] = [];
+    // The entries in each directory at the tree's root, at any depth: where a count over the cap comes from.
+    const under = new Map<string, number>();
+    let entries = 0;
+    const stack = [''];
+    while (stack.length > 0) {
+      const rel = stack.pop()!;
+      for (const e of listing(rel === '' ? treeDir : join(treeDir, rel), rel === '' ? `${root}/` : `${root}/${rel}/`)) {
+        const path = rel === '' ? e.name : `${rel}/${e.name}`;
+        const pathBytes = Buffer.byteLength(path);
+        if (pathBytes > maxPathBytes) longPaths.push(`dossier cap: ${root}/${path} is a path of ${n(pathBytes)} bytes (max ${n(maxPathBytes)})`);
+        entries++;
+        const top = path.split('/')[0]!;
+        const st = lstatSync(join(treeDir, path));
+        if (st.isDirectory()) {
+          directories.push(path);
+          stack.push(path);
+        } else if (st.isFile()) files.push({ path, bytes: st.size });
+        else found.push(`dossier: ${root}/${path} is a symbolic link or special file (${root}/ holds plain files and directories only)`);
+        if (rel !== '') under.set(top, (under.get(top) ?? 0) + 1);
+      }
+    }
+    found.push(...longPaths.slice(0, 5));
+    if (longPaths.length > 5) found.push(`dossier cap: ... and ${n(longPaths.length - 5)} more paths under ${root}/ over ${n(maxPathBytes)} bytes`);
+    if (entries > maxEntries) {
+      const most = [...under].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([top, count]) => `${root}/${top}/ (${n(count)})`);
+      found.push(`dossier cap: ${root}/ has ${n(entries)} files and directories (max ${n(maxEntries)})${most.length > 0 ? `; the most in ${most.join(', ')}` : ''}`);
+    }
+    const total = files.reduce((sum, f) => sum + f.bytes, 0);
+    if (total > maxTreeBytes) {
+      const largest = [...files].sort((a, b) => b.bytes - a.bytes).slice(0, 3).map((f) => `${root}/${f.path} (${n(f.bytes)} bytes)`);
+      found.push(`dossier cap: ${root}/'s files come to ${n(total)} bytes (max ${n(maxTreeBytes)}); the largest: ${largest.join(', ')}`);
+    }
+    const index = files.find((f) => f.path === 'index.html');
+    if (directories.includes('index.html')) found.push(`dossier: ${root}/index.html is a directory, not the page`);
+    else if (index === undefined) found.push(`dossier: ${root}/index.html is missing (the page a browser opens, at ${root}/'s root)`);
+    else if (index.bytes > INDEX_HTML_MAX_BYTES) found.push(`dossier cap: ${root}/index.html is ${n(index.bytes)} bytes (max ${n(INDEX_HTML_MAX_BYTES)})`);
+  }
+
+  // screenshots/: its plain files whose names do not start with '.', in name order, as buildDossier reads them.
+  const shotsDir = join(dir, 'screenshots');
+  const maxShots = Math.min(caps.screenshots?.max ?? DOSSIER_MAX_IMAGES, DOSSIER_MAX_IMAGES);
+  const maxShotBytes = Math.min(caps.screenshots?.max_bytes ?? DOSSIER_MAX_BYTES, DOSSIER_MAX_BYTES);
+  if (!isDirectory(shotsDir)) found.push('dossier: screenshots/ is missing or not a directory (it holds your PNG or JPEG screenshots, the first by name the cover)');
+  else {
+    const shots = listing(shotsDir, 'screenshots/')
+      .filter((e) => e.isFile() && !e.name.startsWith('.'))
+      .map((e) => e.name)
+      .sort();
+    if (shots.length === 0) found.push('dossier: screenshots/ holds no image (the first by name is the cover)');
+    if (shots.length > maxShots) found.push(`dossier cap: screenshots/ has ${n(shots.length)} files (max ${n(maxShots)}): ${shots.join(', ')}`);
+    const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+    for (const name of shots) {
+      const path = join(shotsDir, name);
+      if (!/^[A-Za-z0-9_][A-Za-z0-9._-]{0,127}$/.test(name)) found.push(`dossier: screenshots/${name}: a name is letters, digits and . _ -, 1 to 128 characters, not starting with . or -`);
+      const bytes = lstatSync(path).size;
+      if (bytes > maxShotBytes) found.push(`dossier cap: screenshots/${name} is ${n(bytes)} bytes (max ${n(maxShotBytes)})`);
+      const head = Buffer.alloc(8);
+      const fd = openSync(path, 'r');
+      try {
+        readSync(fd, head, 0, 8, 0);
+      } finally {
+        closeSync(fd);
+      }
+      if (!head.equals(png) && !(head[0] === 0xff && head[1] === 0xd8 && head[2] === 0xff)) {
+        found.push(`dossier: screenshots/${name} is neither a PNG nor a JPEG (screenshots/ holds only the images: keep a file such as shots.json beside it)`);
+      }
+    }
+  }
+  return found;
 }
 
-export function spawnWolf(s: GameState): Wolf {
-  const w: Wolf = { x: rand(40, 920), y: rand(80, 560), r: 15, hp: 3, speed: rand(1.4, 1.9) };
-  s.wolves.push(w); return w;
-}
-
-/** 每帧推进：移动、时间、饥饿、篝火回血、夜晚刷狼、狼追咬、胜负判定。完整实现见 game/game.js（与本文件同逻辑）。 */
-export function step(s: GameState, dt: number, keys: Record<string, boolean>): void {
-  if (!s.running || s.over || s.paused) return;
-  const p = s.player;
-  const dx = (keys['arrowright'] || keys['d'] ? 1 : 0) - (keys['arrowleft'] || keys['a'] ? 1 : 0);
-  const dy = (keys['arrowdown'] || keys['s'] ? 1 : 0) - (keys['arrowup'] || keys['w'] ? 1 : 0);
-  if (dx || dy) { const n = Math.hypot(dx, dy); p.x += dx / n * p.speed; p.y += dy / n * p.speed; }
-  p.x = Math.max(24, Math.min(936, p.x)); p.y = Math.max(56, Math.min(576, p.y));
-  s.time += dt;
-  if (s.time >= DAY_LEN) { s.time = 0; s.day += 1; if (s.day >= WIN_DAY) { s.won = true; s.over = true; s.running = false; return; } }
-  s.hunger -= dt * 0.55;
-  if (s.hunger <= 0) { s.hunger = 0; s.hp -= dt * 2; }
-  s.fires.forEach(f => { if (Math.hypot(p.x - f.x, p.y - f.y) < 90) s.hp = Math.min(100, s.hp + dt * 1.5); });
-  if (isNight(s) && s.wolves.length < 2 + Math.floor(s.day / 2) && Math.random() < 0.008) spawnWolf(s);
-  if (!isNight(s) && s.wolves.length) s.wolves = [];
-  s.wolves.forEach(w => {
-    const d = Math.hypot(w.x - p.x, w.y - p.y);
-    const nearFire = s.fires.some(f => Math.hypot(w.x - f.x, w.y - f.y) < 90);
-    if (!nearFire && d > 10) { w.x += (p.x - w.x) / d * w.speed; w.y += (p.y - w.y) / d * w.speed; }
-    if (d < 30) s.hp -= dt * 6;
-  });
-  if (s.hp <= 0) { s.hp = 0; s.over = true; s.running = false; }
-}
-
-export function gather(s: GameState): string {
-  let best: Resource | null = null; let bd = 1e9;
-  s.resources.forEach(r => { const d = Math.hypot(s.player.x - r.x, s.player.y - r.y); if (d < bd) { bd = d; best = r; } });
-  if (!best || bd >= 55) return '附近没有可采集的东西';
-  const gain = 1 + (s.axe ? 1 : 0); best.amount -= 1; s.gathered += gain;
-  if (best.kind === 'tree') s.wood += gain;
-  if (best.kind === 'rock') s.stone += gain;
-  if (best.kind === 'berry') s.food += gain;
-  if (best.amount <= 0) s.resources = s.resources.filter(x => x !== best);
-  return `采集 +${gain}`;
-}
-
-export function eat(s: GameState): boolean {
-  if (s.food <= 0) return false;
-  s.food -= 1; s.hunger = Math.min(100, s.hunger + 30); s.hp = Math.min(100, s.hp + 5); return true;
-}
-
-export function attack(s: GameState): number {
-  let hit = 0;
-  s.wolves.forEach(w => { if (Math.hypot(s.player.x - w.x, s.player.y - w.y) < 70) { w.hp -= 1; hit += 1; } });
-  s.wolves = s.wolves.filter(w => { if (w.hp <= 0) { s.kills += 1; s.food += 2; return false; } return true; });
-  return hit;
-}
-
-export function build(s: GameState, kind: 'fire' | 'wall' | 'bench'): boolean {
-  const p = s.player;
-  if (kind === 'fire' && s.wood >= 5 && s.stone >= 3) { s.wood -= 5; s.stone -= 3; s.fires.push({ x: p.x + 40, y: p.y + 30, r: 26 }); return true; }
-  if (kind === 'wall' && s.wood >= 4) { s.wood -= 4; s.walls.push({ x: p.x + 50, y: p.y }); return true; }
-  if (kind === 'bench' && s.wood >= 6 && s.stone >= 2) { s.wood -= 6; s.stone -= 2; s.benches.push({ x: p.x + 40, y: p.y + 40 }); s.axe = true; return true; }
-  return false;
+/** What main.ts prints on stderr when buildDossier refuses: every refusal dossierRefusals finds, then buildDossier's own words. */
+function refusalReport(dir: string, root: 'game' | 'app', caps: DossierCaps, err: Error): string {
+  let found: string[] = [];
+  try {
+    found = dossierRefusals(dir, root, caps);
+  } catch {
+    // A file that went away mid-walk: buildDossier's own words below still name what it refused.
+  }
+  if (found.length === 0) return `main.ts: no dossier.json written: ${err.message}`;
+  return [
+    `main.ts: no dossier.json written: buildDossier refuses this entry (${found.length === 1 ? '1 reason' : `${found.length} reasons`}):`,
+    ...found.map((line) => `  ${line}`),
+    `(buildDossier stopped at the first it met: ${err.message})`,
+  ].join('\n');
 }
