@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>荒野求生 · 五日生存 - Survival Game</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #1a1a2e; color: #f0ead6; font-family: "PingFang SC", "Microsoft YaHei", sans-serif; display: flex; flex-direction: column; align-items: center; min-height: 100vh; padding: 12px; }
+  h1 { font-size: 22px; margin: 6px 0 2px; color: #ffd166; }
+  .sub { font-size: 13px; color: #b8b8c8; margin-bottom: 8px; }
+  #wrap { position: relative; width: 960px; max-width: 100%; }
+  canvas { display: block; width: 100%; background: #2d6a4f; border: 3px solid #5c4a2a; border-radius: 8px; }
+  #hud { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; font-size: 14px; }
+  .chip { background: #2b2b44; border: 1px solid #555; border-radius: 20px; padding: 4px 12px; }
+  .chip b { color: #ffd166; }
+  #bar { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+  button { background: #e07a3f; color: #fff; border: none; border-radius: 6px; padding: 8px 14px; font-size: 14px; cursor: pointer; }
+  button:hover { background: #f08c4f; }
+  button.secondary { background: #4a6fa5; }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  #msg { min-height: 22px; font-size: 14px; color: #ffd166; margin-bottom: 6px; }
+  #help { font-size: 13px; line-height: 1.7; color: #d8d8e0; background: #23233a; border-radius: 8px; padding: 10px 14px; max-width: 960px; }
+  #help b { color: #ffd166; }
+</style>
+</head>
+<body>
+<h1>🌲 荒野求生 · 五日生存 🌲</h1>
+<div class="sub">原创生存游戏 · 离线可玩 · 活过 5 天就算胜利</div>
+<div id="wrap"><canvas id="game" width="960" height="600"></canvas></div>
+<div id="hud">
+  <span class="chip">❤️ 生命 <b id="hp">100</b></span>
+  <span class="chip">🍖 饥饿 <b id="hunger">100</b></span>
+  <span class="chip">📅 第 <b id="day">1</b> 天</span>
+  <span class="chip">🕐 <b id="clock">白天</b> <b id="timebar"></b></span>
+  <span class="chip">🪵 木头 <b id="wood">0</b></span>
+  <span class="chip">🪨 石头 <b id="stone">0</b></span>
+  <span class="chip">🫐 食物 <b id="food">2</b></span>
+  <span class="chip">🐺 狼 <b id="wolves">0</b></span>
+</div>
+<div id="msg">按 开始游戏 后，用 WASD / 方向键移动，靠近树、石头、浆果丛按 E 采集。</div>
+<div id="bar">
+  <button id="startBtn">▶ 开始游戏</button>
+  <button id="gatherBtn" class="secondary">🪓 采集 (E)</button>
+  <button id="eatBtn" class="secondary">🍖 吃东西 (Q)</button>
+  <button id="attackBtn" class="secondary">⚔️ 攻击 (空格)</button>
+  <button id="fireBtn">🔥 造篝火 (5木+3石)</button>
+  <button id="wallBtn">🧱 造木墙 (4木)</button>
+  <button id="benchBtn">🔨 造工作台 (6木+2石)</button>
+</div>
+<div id="help">
+  <b>玩法：</b>白天采集木头、石头和浆果，饥饿会一直下降，记得按 Q 吃东西；夜晚会来狼，靠近篝火可以吓跑它们，用空格攻击也可以打跑；
+  篝火还能慢慢回血。工作台造好后，采集一次多得 1 个。活过 5 天到第 6 天早上就胜利，生命归零就失败，可以重开。<br>
+  <b>操作：</b>WASD / 方向键移动 · E 采集 · Q 吃东西 · 空格攻击 · B 篝火 · N 木墙 · M 工作台 · P 暂停
+</div>
+<script src="game.js"></script>
+</body>
+</html>
