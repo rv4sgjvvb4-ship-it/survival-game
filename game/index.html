@@ -2,56 +2,123 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>荒野求生 · 五日生存 - Survival Game</title>
 <style>
-  * { box-sizing: border-box; margin: 0; padding: 0; }
-  body { background: #1a1a2e; color: #f0ead6; font-family: "PingFang SC", "Microsoft YaHei", sans-serif; display: flex; flex-direction: column; align-items: center; min-height: 100vh; padding: 12px; }
-  h1 { font-size: 22px; margin: 6px 0 2px; color: #ffd166; }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  body { background: #10182a; color: #f0ead6; font-family: "PingFang SC", "Microsoft YaHei", sans-serif; display: flex; flex-direction: column; align-items: center; min-height: 100vh; padding: 10px; }
+  h1 { font-size: 22px; margin: 6px 0 2px; color: #ffd166; text-shadow: 2px 2px 0 #7a4a00; letter-spacing: 2px; }
   .sub { font-size: 13px; color: #b8b8c8; margin-bottom: 8px; }
   #wrap { position: relative; width: 960px; max-width: 100%; }
-  canvas { display: block; width: 100%; background: #2d6a4f; border: 3px solid #5c4a2a; border-radius: 8px; }
-  #hud { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; font-size: 14px; }
-  .chip { background: #2b2b44; border: 1px solid #555; border-radius: 20px; padding: 4px 12px; }
+  canvas { display: block; width: 100%; height: auto; background: #2d6a4f; border: 3px solid #5c4a2a; border-radius: 10px; image-rendering: pixelated; touch-action: none; }
+  #hud { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; font-size: 13px; width: 960px; max-width: 100%; }
+  .chip { background: #23233a; border: 1px solid #555; border-radius: 20px; padding: 4px 10px; white-space: nowrap; }
   .chip b { color: #ffd166; }
-  #bar { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
-  button { background: #e07a3f; color: #fff; border: none; border-radius: 6px; padding: 8px 14px; font-size: 14px; cursor: pointer; }
+  .bar { display: inline-block; width: 70px; height: 10px; background: #111; border-radius: 5px; overflow: hidden; vertical-align: middle; margin-left: 4px; }
+  .bar > i { display: block; height: 100%; }
+  #hpBar { background: #e04040; } #hungerBar { background: #f0a040; }
+  #msg { min-height: 22px; font-size: 14px; color: #ffd166; margin-bottom: 6px; text-align: center; }
+  #eventBanner { display: none; background: #5a2a00; border: 1px solid #ffd166; color: #ffd166; border-radius: 8px; padding: 6px 12px; font-size: 13px; margin-bottom: 6px; text-align: center; width: 960px; max-width: 100%; }
+  #tutorial { display: none; background: #12351f; border: 1px solid #2f9e57; color: #d6ffd6; border-radius: 8px; padding: 6px 12px; font-size: 13px; margin-bottom: 6px; width: 960px; max-width: 100%; }
+  #bar { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 6px; width: 960px; max-width: 100%; justify-content: center; }
+  button { background: #e07a3f; color: #fff; border: none; border-radius: 8px; padding: 9px 12px; font-size: 13px; cursor: pointer; min-height: 38px; }
   button:hover { background: #f08c4f; }
   button.secondary { background: #4a6fa5; }
-  button:disabled { opacity: .45; cursor: not-allowed; }
-  #msg { min-height: 22px; font-size: 14px; color: #ffd166; margin-bottom: 6px; }
-  #help { font-size: 13px; line-height: 1.7; color: #d8d8e0; background: #23233a; border-radius: 8px; padding: 10px 14px; max-width: 960px; }
+  button.craft { background: #7a5fb0; }
+  button:disabled { opacity: .4; cursor: not-allowed; }
+  #help { font-size: 13px; line-height: 1.7; color: #d8d8e0; background: #23233a; border-radius: 8px; padding: 10px 14px; width: 960px; max-width: 100%; }
   #help b { color: #ffd166; }
+  .overlay { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; background: linear-gradient(180deg, rgba(10,25,15,.88), rgba(10,15,35,.92)); border-radius: 10px; padding: 20px; z-index: 5; }
+  .overlay h2 { font-size: 34px; color: #ffd166; text-shadow: 3px 3px 0 #7a4a00, 0 0 24px rgba(255,209,102,.5); letter-spacing: 3px; margin-bottom: 6px; }
+  .overlay .tag { font-size: 14px; color: #bfe8c8; margin-bottom: 12px; }
+  .overlay .rules { font-size: 13px; line-height: 1.9; color: #e8e8f0; background: rgba(255,255,255,.08); border-radius: 10px; padding: 10px 16px; margin-bottom: 14px; max-width: 520px; }
+  .overlay .rules b { color: #ffd166; }
+  .bigbtn { font-size: 18px; padding: 12px 36px; background: #e07a3f; border-radius: 10px; box-shadow: 0 4px 0 #8a3d10; }
+  .bigbtn:active { transform: translateY(3px); box-shadow: none; }
+  #endOverlay { display: none; }
+  #endTitle { font-size: 30px; margin-bottom: 10px; }
+  #endBody { font-size: 15px; line-height: 2; color: #fff; margin-bottom: 16px; }
+  #touchUI { display: none; }
+  #joy { position: absolute; left: 14px; bottom: 14px; width: 110px; height: 110px; border-radius: 50%; background: rgba(255,255,255,.12); border: 2px solid rgba(255,255,255,.35); z-index: 6; touch-action: none; }
+  #joyKnob { position: absolute; left: 30px; top: 30px; width: 50px; height: 50px; border-radius: 50%; background: rgba(255,209,102,.75); }
+  #touchBtns { position: absolute; right: 14px; bottom: 14px; display: flex; flex-direction: column; gap: 8px; z-index: 6; }
+  #touchBtns button { width: 64px; height: 64px; border-radius: 50%; font-size: 13px; padding: 0; }
+  @media (max-width: 640px) {
+    h1 { font-size: 18px; } .overlay h2 { font-size: 26px; }
+    #bar button { padding: 8px 9px; font-size: 12px; }
+    .chip { font-size: 12px; padding: 3px 8px; }
+  }
 </style>
 </head>
 <body>
 <h1>🌲 荒野求生 · 五日生存 🌲</h1>
-<div class="sub">原创生存游戏 · 离线可玩 · 活过 5 天就算胜利</div>
-<div id="wrap"><canvas id="game" width="960" height="600"></canvas></div>
+<div class="sub">原创 2D 像素生存游戏 · 离线可玩 · 活过 5 天，击败狼王</div>
+<div id="wrap">
+  <canvas id="game" width="960" height="600"></canvas>
+  <div id="startOverlay" class="overlay">
+    <h2>🌲 荒野求生 🌲</h2>
+    <div class="tag">五日生存 · 2D 像素风 · 昼夜交替 · 狼群与狼王</div>
+    <div class="rules">
+      🎯 <b>目标：活过 5 天</b>，到第 6 天早上就胜利<br>
+      🪵 白天采集木头、石头、浆果，饥饿会一直下降，记得吃东西<br>
+      🔥 天黑前造篝火，狼不敢靠近；造工作台、陷阱、木屋，升级武器<br>
+      🐺 夜晚狼群出没，第 5 天夜里 <b>狼王</b> 会出来，击败它掉 8 份肉
+    </div>
+    <button id="overlayStartBtn" class="bigbtn">▶ 开始游戏</button>
+    <div style="margin-top:12px;font-size:12px;color:#aaa">WASD / 方向键移动 · E 采集 · Q 吃 · 空格攻击 · B 篝火 · P 暂停<br>手机：左侧摇杆移动，右侧按钮采集 / 攻击 / 吃</div>
+  </div>
+  <div id="endOverlay" class="overlay">
+    <div id="endTitle">🎉 胜利！</div>
+    <div id="endBody"></div>
+    <button id="restartBtn" class="bigbtn">↻ 再玩一次</button>
+  </div>
+  <div id="touchUI">
+    <div id="joy"><div id="joyKnob"></div></div>
+    <div id="touchBtns">
+      <button id="touchAttack" style="background:#c0392b">⚔️ 攻击</button>
+      <button id="touchGather" class="secondary">🪓 采集</button>
+      <button id="touchEat" class="secondary">🍖 吃</button>
+    </div>
+  </div>
+</div>
+<div id="bossBar" style="display:none; width:960px; max-width:100%; margin:4px 0 8px; font-size:13px;"><span style="color:#ffd700">👑 狼王</span> <b id="bossHp">18 / 18</b><span class="bar" style="width:220px"><i id="bossHpBar" style="width:100%; background:#a020f0"></i></span></div>
 <div id="hud">
-  <span class="chip">❤️ 生命 <b id="hp">100</b></span>
-  <span class="chip">🍖 饥饿 <b id="hunger">100</b></span>
+  <span class="chip">❤️ 生命 <b id="hp">100</b><span class="bar"><i id="hpBar" style="width:100%"></i></span></span>
+  <span class="chip">🍖 饥饿 <b id="hunger">100</b><span class="bar"><i id="hungerBar" style="width:100%"></i></span></span>
   <span class="chip">📅 第 <b id="day">1</b> 天</span>
   <span class="chip">🕐 <b id="clock">白天</b> <b id="timebar"></b></span>
+  <span class="chip">⚔️ 武器 <b id="weapon">徒手（攻1）</b></span>
   <span class="chip">🪵 木头 <b id="wood">0</b></span>
   <span class="chip">🪨 石头 <b id="stone">0</b></span>
   <span class="chip">🫐 食物 <b id="food">2</b></span>
   <span class="chip">🐺 狼 <b id="wolves">0</b></span>
+  <span class="chip">⭐ 评分 <b id="score">0</b></span>
 </div>
-<div id="msg">按 开始游戏 后，用 WASD / 方向键移动，靠近树、石头、浆果丛按 E 采集。</div>
+<div id="eventBanner"></div>
+<div id="tutorial"></div>
+<div id="msg">点“开始游戏”，白天采集，夜晚小心狼，活过 5 天！</div>
 <div id="bar">
   <button id="startBtn">▶ 开始游戏</button>
   <button id="gatherBtn" class="secondary">🪓 采集 (E)</button>
   <button id="eatBtn" class="secondary">🍖 吃东西 (Q)</button>
   <button id="attackBtn" class="secondary">⚔️ 攻击 (空格)</button>
+  <button id="pauseBtn" class="secondary">⏸ 暂停 (P)</button>
+  <button id="muteBtn" class="secondary">🔊 音效开</button>
+</div>
+<div id="bar">
   <button id="fireBtn">🔥 造篝火 (5木+3石)</button>
+  <button id="upgradeBtn">⬆️ 升级篝火 (4木+2石)</button>
   <button id="wallBtn">🧱 造木墙 (4木)</button>
+  <button id="trapBtn">🪤 布陷阱 (3木+1石)</button>
+  <button id="hutBtn">🏠 造木屋 (12木+6石)</button>
   <button id="benchBtn">🔨 造工作台 (6木+2石)</button>
+  <button id="spearBtn" class="craft">⚔️ 造长矛 (8木+4石)</button>
+  <button id="axeBtn" class="craft">🪓 造猎狼斧 (10木+8石+2食)</button>
 </div>
 <div id="help">
   <b>玩法：</b>白天采集木头、石头和浆果，饥饿会一直下降，记得按 Q 吃东西；夜晚会来狼，靠近篝火可以吓跑它们，用空格攻击也可以打跑；
-  篝火还能慢慢回血。工作台造好后，采集一次多得 1 个。活过 5 天到第 6 天早上就胜利，生命归零就失败，可以重开。<br>
-  <b>操作：</b>WASD / 方向键移动 · E 采集 · Q 吃东西 · 空格攻击 · B 篝火 · N 木墙 · M 工作台 · P 暂停
+  篝火还能慢慢回血，2 级篝火回血更快。工作台造好后得到石斧，还能造长矛（攻击 3、范围大）和猎狼斧（攻击 4、采集 +2）。陷阱能伤狼，木屋夜晚回血、受伤减半。第 5 天夜里狼王出现，击败它掉 8 份肉。随机事件：暴雨（狼变慢）、寒潮（饥饿掉得快、篝火回血翻倍）、狼群袭击、神秘金浆果。<br>
+  <b>操作：</b>WASD / 方向键移动 · E 采集 · Q 吃东西 · 空格攻击 · B 篝火 · N 木墙 · M 工作台 · T 陷阱 · H 木屋 · U 升级篝火 · V 长矛 · C 猎狼斧 · P 暂停
 </div>
 <script src="game.js"></script>
 </body>
